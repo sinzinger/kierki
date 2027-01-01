@@ -26,15 +26,52 @@ const Sound = (() => {
     tick: () => tone(1500, .025, { type: 'square', v: .03 }),
   };
   const play = (n, ...a) => { if (on && ac && S[n]) try { S[n](...a); } catch {} };
-  // A quiet bed of filtered noise and two notes for each world.
-  const BED = { tricks: [320, 65, 98], hearts: [160, 49, 73], queens: [2600, 220, 330], men: [260, 55, 82], king: [420, 41, 62], seventh: [900, 110, 165], robber: [200, 46, 69], trump: [700, 131, 196], lottery: [900, 147, 220], menu: [500, 98, 147] };
-  let bedName = 'menu';
-  function ambience(name = bedName) {
-    bedName = name; if (bed) { const b = bed; bed = null; try { b.g.gain.setTargetAtTime(.0001, ac.currentTime, .4); b.n.forEach(x => x.stop(ac.currentTime + 2)); } catch {} }
-    if (!on || !ac) return; const [f, a, b] = BED[name], g = ac.createGain(); g.gain.value = .0001; g.gain.setTargetAtTime(.05, ac.currentTime, 1.2); g.connect(out);
-    const s = ac.createBufferSource(), q = ac.createBiquadFilter(); s.buffer = noiseBuf; s.loop = true; q.type = 'bandpass'; q.frequency.value = f; q.Q.value = .8; s.connect(q); q.connect(g); s.start();
-    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = .11; lg.gain.value = f * .5; lfo.connect(lg); lg.connect(q.frequency); lfo.start();
-    const os = [a, b].map(h => { const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = h; o.connect(g); o.start(); return o; }); bed = { g, n: [s, lfo, ...os] };
+  /* Background music: slow soft chords with a few music-box notes over them, in a large room.
+     Only sine waves, so nothing hums or buzzes. Notes are MIDI numbers; each world has its own chords and pace. */
+  const TUNE = {
+    menu:    { chords: [[57, 64, 69, 72], [53, 60, 69, 72], [55, 62, 67, 71], [52, 59, 67, 71]], scale: [69, 72, 74, 76, 79, 81], bar: 6, notes: 4 },
+    tricks:  { chords: [[50, 57, 64, 69], [48, 55, 64, 67], [46, 53, 62, 69], [48, 55, 62, 67]], scale: [74, 76, 79, 81, 84, 86], bar: 7, notes: 5 },
+    hearts:  { chords: [[57, 60, 64, 71], [53, 60, 64, 69], [50, 57, 65, 69], [52, 59, 64, 68]], scale: [69, 71, 72, 76, 77, 81], bar: 6.5, notes: 3 },
+    queens:  { chords: [[52, 59, 66, 71], [48, 59, 64, 67], [55, 62, 66, 71], [50, 57, 66, 69]], scale: [79, 83, 86, 88, 90, 91], bar: 7.5, notes: 5 },
+    men:     { chords: [[50, 57, 62, 65], [46, 58, 62, 65], [55, 58, 62, 67], [57, 61, 64, 69]], scale: [69, 70, 74, 77, 79, 81], bar: 6.5, notes: 3 },
+    king:    { chords: [[52, 59, 64, 67], [53, 60, 64, 69], [50, 57, 65, 69], [52, 59, 64, 68]], scale: [71, 72, 76, 77, 79, 83], bar: 6, notes: 4 },
+    seventh: { chords: [[55, 62, 67, 71], [52, 59, 67, 71], [48, 60, 64, 67], [50, 57, 62, 66]], scale: [74, 76, 79, 81, 83, 86], bar: 6, notes: 8, even: true },
+    robber:  { chords: [[49, 56, 64, 68], [45, 57, 61, 64], [54, 57, 61, 66], [56, 60, 63, 68]], scale: [68, 71, 73, 75, 76, 80], bar: 6, notes: 4 },
+    trump:   { chords: [[48, 55, 64, 67], [53, 57, 60, 69], [45, 57, 60, 64], [55, 59, 62, 67]], scale: [72, 74, 76, 79, 81, 84], bar: 5, notes: 6 },
+    lottery: { chords: [[53, 60, 65, 69], [50, 57, 65, 69], [46, 58, 62, 65], [48, 55, 64, 67]], scale: [77, 79, 81, 84, 86, 89], bar: 4.8, notes: 6, even: true },
+  };
+  let music = true, room, tuneName = 'menu';
+  const hz = n => 440 * 2 ** ((n - 69) / 12);
+  function makeRoom() { // soft echo: decaying noise with the harsh top taken off
+    const n = ac.sampleRate * 3 | 0, b = ac.createBuffer(2, n, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { y += ((Math.random() * 2 - 1) - y) * .22; d[i] = y * (1 - i / n) ** 3; } }
+    room = ac.createConvolver(); room.buffer = b; room.connect(out);
   }
-  return { play, wake, ambience, get on() { return on; }, set(v) { on = v; if (v) { wake(); ambience(); } else if (ac) ambience(); } };
+  function soft(bus, note, at, rise, fall, v, pan) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = hz(note); o.detune.value = Math.random() * 6 - 3;
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + rise); g.gain.setTargetAtTime(0, at + rise, fall / 4); o.connect(g);
+    if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(bus); } else g.connect(bus);
+    o.start(at); o.stop(at + rise + fall * 1.6);
+  }
+  function bar(b) { // one chord and its melody
+    const t = TUNE[b.name], at = b.next, last = t.scale.length - 1;
+    t.chords[b.n++ % 4].forEach((n, i) => { soft(b.g, n, at + i * .12, t.bar * .42, t.bar * .8, i ? .05 : .065, i * .3 - .45); });
+    for (let i = 0; i < t.notes; i++) {
+      if (!t.even && Math.random() < .3) continue;
+      b.step = Math.min(last, Math.max(0, b.step + [-2, -1, -1, 1, 1, 2][(Math.random() * 6) | 0]));
+      const when = at + (i + (t.even ? 0 : Math.random() * .25)) * t.bar / t.notes, n = t.scale[b.step], v = .035 + Math.random() * .025, pan = Math.random() * 1.2 - .6;
+      soft(b.g, n, when, .012, 1.6, v, pan); soft(b.g, n + 12, when, .008, .7, v * .22, pan);
+    }
+    b.next += t.bar;
+  }
+  const fill = until => { while (bed && bed.next < until) bar(bed); };
+  function ambience(name = tuneName) {
+    tuneName = name; if (bed && bed.name === name && on && music) return; // same round, let it play on
+    if (bed) { const b = bed; bed = null; clearInterval(b.timer); b.g.gain.setTargetAtTime(0, ac.currentTime, .5); setTimeout(() => b.g.disconnect(), 3500); }
+    if (!on || !music || !ac) return; if (!room) makeRoom();
+    const g = ac.createGain(), wet = ac.createGain(); g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(1, ac.currentTime + 2.5); wet.gain.value = .5; g.connect(out); g.connect(wet); wet.connect(room);
+    bed = { name, g, n: 0, step: 2, next: ac.currentTime + .15 }; bed.timer = setInterval(() => fill(ac.currentTime + 2.5), 500); fill(ac.currentTime + 2.5);
+  }
+  document.addEventListener('visibilitychange', () => { if (ac) (document.hidden ? ac.suspend() : ac.resume()).catch(() => {}); });
+  return { play, wake, ambience, get on() { return on; }, fill, set(v) { on = v; if (v) wake(); ambience(); }, setMusic(v) { music = v; ambience(); } };
 })();

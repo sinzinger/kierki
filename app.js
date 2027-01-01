@@ -20,7 +20,7 @@ const pick = a => a[(Math.random() * a.length) | 0], fmt = n => (n > 0 ? '+' : n
 const cls = n => n < 0 ? 'neg' : n > 0 ? 'posi' : '';
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('kierki.' + k)); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem('kierki.' + k) : localStorage.setItem('kierki.' + k, JSON.stringify(v)); } catch {} } };
-const prefs = { level: 'normal', speed: 'normal', sound: true, ...store.get('prefs') };
+const prefs = { level: 'normal', speed: 'normal', sound: true, music: true, ...store.get('prefs') };
 
 let S = null, run = 0, G = {}, hand = [], table = [], laid = [], waiting = null, mood = ['calm', 'calm', 'calm', 'calm'], single = false, busy = false;
 const wait = ms => new Promise(r => setTimeout(r, prefs.speed === 'fast' ? ms * .45 : ms));
@@ -239,8 +239,8 @@ function rules(then) {
   <div class="row"><button class="btn" data-main>Back</button></div>`, 'sheet rules'); on('[data-main]', then || close);
 }
 const seg = (id, label, opts, v) => `<fieldset><legend>${label}</legend><div class="seg">${opts.map(([k, t]) => `<label><input type="radio" id="${id}-${k}" name="${id}" value="${k}" ${String(v) === k ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>`;
-const settings = () => `<div class="opts">${seg('level', 'Opponents', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], prefs.level)}${seg('speed', 'Speed', [['normal', 'Normal'], ['fast', 'Fast']], prefs.speed)}${seg('sound', 'Sound', [['true', 'On'], ['false', 'Off']], prefs.sound)}</div>`;
-function wireSettings() { $('panel').querySelectorAll('.seg input').forEach(i => { i.onchange = () => { prefs[i.name] = i.name === 'sound' ? i.value === 'true' : i.value; store.set('prefs', prefs); if (i.name === 'sound') Sound.set(prefs.sound); }; }); }
+const settings = () => `<div class="opts">${seg('level', 'Opponents', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], prefs.level)}${seg('speed', 'Speed', [['normal', 'Normal'], ['fast', 'Fast']], prefs.speed)}${seg('sound', 'Sound', [['true', 'On'], ['false', 'Off']], prefs.sound)}${seg('music', 'Music', [['true', 'On'], ['false', 'Off']], prefs.music)}</div>`;
+function wireSettings() { $('panel').querySelectorAll('.seg input').forEach(i => { i.onchange = () => { prefs[i.name] = /sound|music/.test(i.name) ? i.value === 'true' : i.value; store.set('prefs', prefs); if (i.name === 'sound') Sound.set(prefs.sound); if (i.name === 'music') Sound.setMusic(prefs.music); }; }); }
 function pause() {
   open(`<h2>Menu</h2>${settings()}<div class="row"><button class="btn" data-main>Back to the table</button><button class="btn alt" data-rules>How to play</button><button class="btn alt" data-quit>Leave table</button></div><p style="margin-top:12px;font-size:15px">Your game is kept in this browser, so you can leave and continue it later.</p>`);
   wireSettings(); on('[data-main]', close); on('[data-rules]', () => rules(pause)); on('[data-quit]', menu);
@@ -267,7 +267,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('pointerdown', () => { if (prefs.sound) { const first = !Sound.woken; Sound.wake(); if (first) { Sound.woken = true; Sound.ambience(); } } }, { capture: true });
 
-World.init($('bg'), still); FX.init($('fx'), still); if (!prefs.sound) Sound.set(false);
+World.init($('bg'), still); FX.init($('fx'), still); if (!prefs.music) Sound.setMusic(false); if (!prefs.sound) Sound.set(false);
 let last = performance.now(); const tick = now => { const dt = Math.min(200, now - last); last = now; World.frame(now, dt); FX.frame(now, dt); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
 
 function boot(d) { const go = () => { if (d && d.playing) { const sv = store.get('save') || d.save; if (sv) return resume(sv); } menu(); }; Promise.race([Promise.all([document.fonts.load('800 60px "Alegreya Sans"'), document.fonts.load('800 60px "Grenze Gotisch"', 'Kł')]), new Promise(r => setTimeout(r, 2500))]).then(go, go); }
