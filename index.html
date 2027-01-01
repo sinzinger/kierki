@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kierki card game</title>
+<meta name="claude:search" content="Kierki, the Polish trick-taking card game related to Hearts and Barbu, for one person against three computer players. Every round has its own animated world: whirlpool, heartbeat, ice, thunderstorm, furnace, clockwork, black hole, trump sunburst and lottery big top, and captured cards shatter, burn or freeze to match. Full 12-round game, short game or single rounds.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Grenze+Gotisch:wght@600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<main id="stage">
+  <header id="hud" hidden>
+    <div class="what"><h1 id="round"></h1><p id="rule"></p></div>
+    <nav>
+      <button id="b-hint">Hint</button><button id="b-last">Last trick</button><button id="b-sheet">Scores</button><button id="b-menu">Menu</button>
+    </nav>
+    <div id="left"></div>
+  </header>
+  <div id="seats"></div>
+  <div id="board"></div>
+  <div id="cards"></div>
+  <p id="say" role="status" aria-live="polite"></p>
+  <div id="banner" aria-hidden="true"></div>
+</main>
+<div id="panel" role="dialog" aria-modal="true" aria-label="Kierki" hidden></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<script src="engine.js"></script>
+<script src="ai.js"></script>
+<script src="art.js"></script>
+<script src="world.js"></script>
+<script src="sound.js"></script>
+<script src="fx.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
