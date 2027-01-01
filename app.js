@@ -265,7 +265,8 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('hud').hidden) { const m = $('panel').querySelector('.sheet [data-main]'); if ($('panel').hidden) pause(); else if (m && m.textContent.startsWith('Back')) m.click(); }
   if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && waiting && $('panel').hidden) { const ok = hand.filter(o => !o.el.disabled), i = ok.findIndex(o => o.el === document.activeElement), d = e.key === 'ArrowRight' ? 1 : -1; ok[i < 0 ? 0 : (i + d + ok.length) % ok.length]?.el.focus(); e.preventDefault(); }
 });
-addEventListener('pointerdown', () => { if (prefs.sound) { const first = !Sound.woken; Sound.wake(); if (first) { Sound.woken = true; Sound.ambience(); } } }, { capture: true });
+// Phones allow sound only from a finished tap, not from the first touch. Every tap tries again, in case the phone paused it.
+for (const k of ['touchend', 'click', 'keydown']) addEventListener(k, () => { if (!prefs.sound) return; Sound.wake(); Sound.ambience(); }, { capture: true });
 
 World.init($('bg'), still); FX.init($('fx'), still); if (!prefs.music) Sound.setMusic(false); if (!prefs.sound) Sound.set(false);
 let last = performance.now(); const tick = now => { const dt = Math.min(200, now - last); last = now; World.frame(now, dt); FX.frame(now, dt); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
